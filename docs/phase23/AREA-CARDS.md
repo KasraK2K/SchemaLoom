@@ -137,9 +137,16 @@ the access sentences (`area-access.spec.ts`) and for the write batches (`area-op
   effect of "Remove from area" or setting **Area** to none is not safe. An empty area is not
   drawn and not listed on the canvas; it stays in the sharing tree.
 - **One undo step means one batch.** Group, ungroup, add and remove are each one ops batch,
-  so one revision in History. The canvas's own Ctrl/Cmd+Z only covers positions today (no
-  schema write is undoable there), so those four cannot be undone from the keyboard. Dragging
-  the label is one geometry batch and one Ctrl/Cmd+Z step, as designed.
+  so one revision in History. Dragging the label is one geometry batch and one Ctrl/Cmd+Z
+  step, as designed.
+- **Keyboard undo (added 2026-10-19).** Each area write (the four above, plus rename and
+  recolour) records an `AreaEdit` in the canvas undo stack, next to drags: each table's area
+  before and after, and the area itself on both sides. Ctrl/Cmd+Z builds one batch from the
+  current model (`areaEditOps`, so versions are current), shows the same access dialog, and
+  writes it as "Undo: Group into area". Undoing Ungroup recreates the area with its id, name
+  and colour, but not the grants Ungroup deleted. A cancelled or failed step stays on the
+  stack, and Ctrl/Cmd+Z waits for a write in flight. Dropping a table on a card is two steps
+  (the area, then the position).
 - **Protected projects.** The canvas is read-only on a protected project (Phase 10c), so
   Group and the other gestures are not offered there. There is no change-request canvas to
   offer them in yet. Merges carry area ops, covered by an API test.

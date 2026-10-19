@@ -91,9 +91,10 @@ OpenSSH bastion.
 
 Small fixes that don't need a design doc. Pick one up freely.
 
-- Area cards (row 23): the canvas Ctrl/Cmd+Z undoes positions only, so Group, Ungroup, add
-  and remove are one History revision each but not undoable from the keyboard; removing the last
-  table leaves an empty, undrawn area (only Ungroup deletes one). See `phase23/AREA-CARDS.md` §7.
+- Built 2026-10-19: area gestures are undoable from the keyboard. Group, Ungroup, add, remove,
+  rename and recolour are canvas Ctrl/Cmd+Z steps next to drags, each replayed as one batch
+  behind the same access confirmation (`phase23/AREA-CARDS.md` §7). Removing the last table
+  still leaves the area in place, by design (Q4).
 
 - Built 2026-10-04: `refs` (doc 03 §3.1) are persisted. Every write recomputes them for the
   project (`src/schema/refs.ts`); before this no write stored them, so VisibilityFilter

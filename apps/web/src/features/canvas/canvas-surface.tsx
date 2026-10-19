@@ -31,6 +31,7 @@ import { centreOf, hitArea, isAreaNodeId, type Box } from './area-card';
 import { areaColors, areaSlots } from './area-color';
 import { AreaMenu, type AreaMenuTarget } from './area-menu';
 import { AreaCanvasContext, AreaNode as AreaCard, type AreaCanvas } from './area-node';
+import type { EditSide } from './area-ops';
 import { areaWriteMessage, useAreaActions } from './use-area-actions';
 import { CanvasMenu, type CanvasMenuItem, type CanvasMenuTarget } from './canvas-menu';
 import { CanvasSearch } from './canvas-search';
@@ -162,8 +163,8 @@ export function CanvasSurface({
   const clearSelection = useCanvasStore((state) => state.clearSelection);
   const toggleCollapse = useCanvasStore((state) => state.toggleCollapse);
   const recordMove = useCanvasStore((state) => state.recordMove);
-  const undoMove = useCanvasStore((state) => state.undoMove);
-  const redoMove = useCanvasStore((state) => state.redoMove);
+  const undo = useCanvasStore((state) => state.undo);
+  const redo = useCanvasStore((state) => state.redo);
 
   const index = useMemo(() => createIndex(model), [model]);
   const areas = useMemo(() => Object.values(model.objects.area), [model]);
@@ -730,12 +731,45 @@ export function CanvasSurface({
     void flow.fitView({ padding: fitPadding() });
   }, [flow]);
 
+  /** An area step is a write; Ctrl/Cmd+Z waits for it, or the next step builds on a stale model. */
+  const replaying = useRef(false);
+  const step = useCallback(
+    (side: EditSide) => {
+      if (readOnly || replaying.current) return;
+      const edit = side === 'before' ? undo() : redo();
+      if (edit === null) return;
+      if (edit.kind === 'move') {
+        applyPositions(edit.moves.map((move) => ({ id: move.id, position: move[side] })));
+        return;
+      }
+      // Cancelled or failed: the step goes back where it was, so the next press retries it.
+      const putBack = (): void => {
+        if (side === 'before') redo();
+        else undo();
+      };
+      replaying.current = true;
+      areaActions
+        .apply(edit.edit, side)
+        .then((ok) => {
+          if (!ok) putBack();
+        })
+        .catch((caught: unknown) => {
+          putBack();
+          setMessage(areaWriteMessage(caught));
+        })
+        .finally(() => {
+          replaying.current = false;
+        });
+    },
+    [readOnly, undo, redo, applyPositions, areaActions],
+  );
+
   useCanvasShortcuts({
     undo: () => {
-      if (!readOnly) applyPositions(undoMove() ?? []);
+      step('before');
     },
     redo: () => {
-      if (!readOnly) applyPositions(redoMove() ?? []);
+      step('after');
     },
     clearSelection,
     autoLayout: () => {

@@ -63,8 +63,8 @@ Graphite, without telling each new person where the setting is.
   in `InvitationsService.accept`, so `register` resolves the org from the invite token inside the
   `createUser` transaction. A person who signs up by magic link or OAuth and only then accepts an
   invite is an existing account and keeps Studio Jade. Accepting never touches appearance.
-- **SCIM is not wired yet.** Row 14b is `proposed`; its create path must call
-  `applyOrgAppearance(tx, userId, orgId)` and add the §3 SCIM test when it lands.
+- **SCIM** (row 14b) calls `applyOrgAppearance` in `ScimService.createUser`; the §3 SCIM
+  case is in `scim.int.spec.ts`.
 - **A `GET /organizations/:orgSlug/settings` route was added** (owner or admin) because the General
   page has to read the current value. A plain member gets 404 on both routes, as §3 asks.
 - The picker moved out of the personal Appearance panel into `components/appearance-picker.tsx`;

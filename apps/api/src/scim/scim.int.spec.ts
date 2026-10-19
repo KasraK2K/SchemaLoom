@@ -226,6 +226,26 @@ describe.skipIf(url === undefined)('SCIM provisioning (roadmap 14b)', () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
+  it('a SCIM-created account starts on the org default appearance (phase 17 ORG-DEFAULT §3)', async () => {
+    await db.organization.update({
+      where: { id: ORG },
+      data: {
+        settings: { defaultAppearance: { theme: 'blueprint', variant: 'graphite', mode: 'dark' } },
+      },
+    });
+    try {
+      await scim.createUser(principal, { userName: `styled@${TAG}.test` });
+      expect(
+        await db.user.findFirstOrThrow({
+          where: { email: `styled@${TAG}.test` },
+          select: { uiTheme: true, uiVariant: true, theme: true },
+        }),
+      ).toEqual({ uiTheme: 'blueprint', uiVariant: 'graphite', theme: 'dark' });
+    } finally {
+      await db.organization.update({ where: { id: ORG }, data: { settings: {} } });
+    }
+  });
+
   it('deleting a managed group empties it but keeps it and its grants', async () => {
     const group = (await scim.createGroup(principal, {
       displayName: `Data ${TAG}`,

@@ -1,5 +1,6 @@
 import type { Id, Point } from '@schemaloom/schema-model';
 import { create } from 'zustand';
+import type { AreaEdit } from './area-ops';
 import { canRedo, canUndo, emptyHistory, record, redo, undo, type History } from './history';
 import {
   EMPTY_SELECTION,
@@ -33,12 +34,17 @@ export interface MoveEntry {
 /** One gesture — a drag of three selected cards is ONE undo step, not three. */
 export type MoveBatch = readonly MoveEntry[];
 
+/** One undo step: a drag (positions) or an area gesture (a schema write, `area-ops.ts`). */
+export type CanvasEdit =
+  | { readonly kind: 'move'; readonly moves: MoveBatch }
+  | { readonly kind: 'area'; readonly edit: AreaEdit };
+
 export interface CanvasState {
   readonly selection: Selection;
   /** The field inside `selection`'s entity that the inspector is showing, if any. */
   readonly selectedFieldId: Id | null;
   readonly collapsed: ReadonlySet<Id>;
-  readonly history: History<MoveBatch>;
+  readonly history: History<CanvasEdit>;
 
   // Property syntax, not method syntax: these are read off the store as standalone
   // functions (`const { reset } = useCanvasStore.getState()`), and a method signature
@@ -48,9 +54,11 @@ export interface CanvasState {
   readonly clearSelection: () => void;
   readonly toggleCollapse: (entityId: Id) => void;
   readonly recordMove: (batch: MoveBatch) => void;
-  /** The positions to restore, or `null` when there was nothing to undo. */
-  readonly undoMove: () => readonly { id: Id; position: Point }[] | null;
-  readonly redoMove: () => readonly { id: Id; position: Point }[] | null;
+  readonly recordAreaEdit: (edit: AreaEdit) => void;
+  /** The step to take back (apply its `before`), or `null` when there was nothing to undo. */
+  readonly undo: () => CanvasEdit | null;
+  /** The step to take again (apply its `after`), or `null`. */
+  readonly redo: () => CanvasEdit | null;
   readonly reset: () => void;
 }
 
@@ -58,7 +66,7 @@ const INITIAL = {
   selection: EMPTY_SELECTION,
   selectedFieldId: null,
   collapsed: new Set<Id>() as ReadonlySet<Id>,
-  history: emptyHistory<MoveBatch>(),
+  history: emptyHistory<CanvasEdit>(),
 };
 
 export const useCanvasStore = create<CanvasState>()((set, get) => ({
@@ -90,25 +98,29 @@ export const useCanvasStore = create<CanvasState>()((set, get) => ({
 
   recordMove(batch) {
     if (batch.length === 0) return;
-    set({ history: record(get().history, batch) });
+    set({ history: record(get().history, { kind: 'move', moves: batch }) });
   },
 
-  undoMove() {
+  recordAreaEdit(edit) {
+    set({ history: record(get().history, { kind: 'area', edit }) });
+  },
+
+  undo() {
     const step = undo(get().history);
     if (step.entry === undefined) return null;
     set({ history: step.history });
-    return step.entry.map((move) => ({ id: move.id, position: move.before }));
+    return step.entry;
   },
 
-  redoMove() {
+  redo() {
     const step = redo(get().history);
     if (step.entry === undefined) return null;
     set({ history: step.history });
-    return step.entry.map((move) => ({ id: move.id, position: move.after }));
+    return step.entry;
   },
 
   reset() {
-    set({ ...INITIAL, collapsed: new Set<Id>(), history: emptyHistory<MoveBatch>() });
+    set({ ...INITIAL, collapsed: new Set<Id>(), history: emptyHistory<CanvasEdit>() });
   },
 }));
 

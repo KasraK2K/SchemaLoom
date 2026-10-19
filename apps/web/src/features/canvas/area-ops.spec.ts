@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  areaEditOps,
+  areaSnapshot,
   groupOps,
   moveOps,
   ungroupOps,
@@ -102,6 +104,98 @@ describe('area edits', () => {
   it('a new area goes last in the legend', () => {
     expect(nextOrdinal([])).toBe(0);
     expect(nextOrdinal(Object.values(model.objects.area))).toBe(2);
+  });
+});
+
+describe('undo and redo (areaEditOps)', () => {
+  const crm = model.objects.area[AREA_CRM];
+  if (crm === undefined) throw new Error('fixture');
+  const fresh = { id: 'new', name: 'Area 3', color: 'area-3', ordinal: 2 };
+
+  it('undoes a group: tables back to their old areas, then the new area deleted', () => {
+    const grouped = fixtureModel();
+    grouped.objects.area.new = { ...billing, ...fresh, version: 1 };
+    for (const id of [ORDERS, CUSTOMERS]) {
+      const e = grouped.objects.entity[id];
+      if (e !== undefined) grouped.objects.entity[id] = { ...e, areaId: 'new', version: 7 };
+    }
+    const edit = {
+      label: 'Group into area',
+      tables: [
+        { id: ORDERS, before: AREA_BILLING, after: 'new' },
+        { id: CUSTOMERS, before: AREA_CRM, after: 'new' },
+      ],
+      area: { before: null, after: fresh },
+    };
+    expect(areaEditOps(grouped, edit, 'before')).toEqual([
+      {
+        op: 'update',
+        type: 'entity',
+        id: ORDERS,
+        expectedVersion: 7,
+        patch: { areaId: AREA_BILLING },
+      },
+      {
+        op: 'update',
+        type: 'entity',
+        id: CUSTOMERS,
+        expectedVersion: 7,
+        patch: { areaId: AREA_CRM },
+      },
+      { op: 'delete', type: 'area', id: 'new', expectedVersion: 1 },
+    ]);
+    // Redo against the undone model recreates the same area.
+    expect(areaEditOps(model, edit, 'after')[0]).toEqual({
+      op: 'create',
+      type: 'area',
+      object: { ...fresh, engineProps: {} },
+    });
+  });
+
+  it('undoes an ungroup by recreating the area with its id and members', () => {
+    const ungrouped = fixtureModel();
+    ungrouped.objects.area = Object.fromEntries(
+      Object.entries(ungrouped.objects.area).filter(([id]) => id !== AREA_CRM),
+    );
+    const e = ungrouped.objects.entity[CUSTOMERS];
+    if (e !== undefined) ungrouped.objects.entity[CUSTOMERS] = { ...e, areaId: null };
+    const ops = areaEditOps(
+      ungrouped,
+      {
+        label: 'Ungroup area',
+        tables: [{ id: CUSTOMERS, before: AREA_CRM, after: null }],
+        area: { before: areaSnapshot(crm), after: null },
+      },
+      'before',
+    );
+    expect(ops.map((op) => (op as { op: string }).op)).toEqual(['create', 'update']);
+    expect(ops[0]).toMatchObject({ object: { id: AREA_CRM, name: 'CRM' } });
+  });
+
+  it('undoes a rename with only the changed attribute, and skips stubs and no-ops', () => {
+    const before = areaSnapshot(billing);
+    const renamed = fixtureModel();
+    renamed.objects.area[AREA_BILLING] = { ...billing, name: 'Money', version: 4 };
+    expect(
+      areaEditOps(
+        renamed,
+        { label: 'Rename area', tables: [], area: { before, after: { ...before, name: 'Money' } } },
+        'before',
+      ),
+    ).toEqual([updateAreaOp({ ...billing, version: 4 }, { name: 'Billing' })]);
+    expect(
+      areaEditOps(
+        model,
+        {
+          label: 'Add to area',
+          tables: [
+            { id: SECRET, before: null, after: AREA_CRM },
+            { id: ORDERS, before: null, after: AREA_BILLING },
+          ],
+        },
+        'after',
+      ),
+    ).toEqual([]);
   });
 });
 

@@ -49,9 +49,10 @@ describe('canvas store', () => {
   it('undoes a drag to the position it started from', () => {
     store().recordMove([{ id: 'a', before: { x: 0, y: 0 }, after: { x: 64, y: 32 } }]);
     expect(selectCanUndo(store())).toBe(true);
-    expect(store().undoMove()).toEqual([{ id: 'a', position: { x: 0, y: 0 } }]);
+    const move = { id: 'a', before: { x: 0, y: 0 }, after: { x: 64, y: 32 } };
+    expect(store().undo()).toEqual({ kind: 'move', moves: [move] });
     expect(selectCanRedo(store())).toBe(true);
-    expect(store().redoMove()).toEqual([{ id: 'a', position: { x: 64, y: 32 } }]);
+    expect(store().redo()).toEqual({ kind: 'move', moves: [move] });
   });
 
   it('treats a multi-card drag as ONE undo step', () => {
@@ -59,8 +60,9 @@ describe('canvas store', () => {
       { id: 'a', before: { x: 0, y: 0 }, after: { x: 16, y: 0 } },
       { id: 'b', before: { x: 0, y: 0 }, after: { x: 32, y: 0 } },
     ]);
-    expect(store().undoMove()).toHaveLength(2);
-    expect(store().undoMove()).toBeNull();
+    const step = store().undo();
+    expect(step?.kind === 'move' ? step.moves : []).toHaveLength(2);
+    expect(store().undo()).toBeNull();
   });
 
   it('records nothing for an empty batch', () => {
@@ -68,9 +70,19 @@ describe('canvas store', () => {
     expect(selectCanUndo(store())).toBe(false);
   });
 
-  it('returns null rather than an empty array when there is nothing to undo', () => {
-    expect(store().undoMove()).toBeNull();
-    expect(store().redoMove()).toBeNull();
+  it('returns null when there is nothing to undo', () => {
+    expect(store().undo()).toBeNull();
+    expect(store().redo()).toBeNull();
+  });
+
+  it('keeps area edits and drags in one stack, newest first', () => {
+    store().recordMove([{ id: 'a', before: { x: 0, y: 0 }, after: { x: 1, y: 1 } }]);
+    store().recordAreaEdit({
+      label: 'Add to area',
+      tables: [{ id: 'a', before: null, after: 'x' }],
+    });
+    expect(store().undo()?.kind).toBe('area');
+    expect(store().undo()?.kind).toBe('move');
   });
 
   it('reset clears selection, collapse and the undo stack', () => {

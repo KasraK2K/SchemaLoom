@@ -58,7 +58,7 @@ export function ungroupOps(model: { objects: Objects }, area: Area) {
   ];
 }
 
-export function updateAreaOp(area: Area, patch: { name: string } | { color: string }) {
+export function updateAreaOp(area: Area, patch: { name?: string; color?: string }) {
   return {
     op: 'update',
     type: 'area',
@@ -66,6 +66,58 @@ export function updateAreaOp(area: Area, patch: { name: string } | { color: stri
     expectedVersion: area.version,
     patch,
   } as const;
+}
+
+/**
+ * What one area gesture changed, so Ctrl/Cmd+Z can put it back. Pure data: the ops are built
+ * from the model at undo time (`areaEditOps`), so every patch carries the current version.
+ * A grant on an area that Ungroup deleted is not restored; the area comes back unshared.
+ */
+export interface AreaEdit {
+  readonly label: string;
+  /** each visible table the gesture moved, with its area before and after */
+  readonly tables: readonly {
+    readonly id: Id;
+    readonly before: Id | null;
+    readonly after: Id | null;
+  }[];
+  /** the area itself; `null` on the side where it did not exist (group creates, ungroup deletes) */
+  readonly area?: { readonly before: NewArea | null; readonly after: NewArea | null };
+}
+
+export type EditSide = 'before' | 'after';
+
+export const areaSnapshot = (area: Area): NewArea => ({
+  id: area.id,
+  name: area.name,
+  color: area.color,
+  ordinal: area.ordinal,
+});
+
+/** ONE batch that brings the model to `side` of `edit`: create, update and delete as needed. */
+export function areaEditOps(model: { objects: Objects }, edit: AreaEdit, side: EditSide) {
+  const target = edit.area?.[side] ?? null;
+  const areaId = edit.area?.before?.id ?? edit.area?.after?.id;
+  const current = areaId === undefined ? undefined : model.objects.area[areaId];
+  const ops: unknown[] = [];
+  if (target !== null && current === undefined)
+    ops.push({ op: 'create', type: 'area', object: { ...target, engineProps: {} } } as const);
+  if (target !== null && current !== undefined) {
+    const patch = {
+      ...(current.name === target.name ? {} : { name: target.name }),
+      ...(current.color === target.color ? {} : { color: target.color }),
+    };
+    if (Object.keys(patch).length > 0) ops.push(updateAreaOp(current, patch));
+  }
+  ops.push(...edit.tables.flatMap((t) => entityPatchOp(model, t.id, t[side])));
+  if (edit.area !== undefined && target === null && current !== undefined)
+    ops.push({
+      op: 'delete',
+      type: 'area',
+      id: current.id,
+      expectedVersion: current.version,
+    } as const);
+  return ops;
 }
 
 export const nextOrdinal = (areas: readonly Area[]): number =>

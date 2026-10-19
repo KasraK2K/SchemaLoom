@@ -16,8 +16,19 @@ import { ApiError } from '@/lib/api-client';
 import { nextAreaName } from './area-card';
 import { nextAreaToken } from './area-color';
 import { accessLines, type AreaChange } from './area-access';
-import { groupOps, moveOps, nextOrdinal, ungroupOps, updateAreaOp } from './area-ops';
+import {
+  areaEditOps,
+  areaSnapshot,
+  groupOps,
+  moveOps,
+  nextOrdinal,
+  ungroupOps,
+  updateAreaOp,
+  type AreaEdit,
+  type EditSide,
+} from './area-ops';
 import { postOps } from './schema-ops';
+import { useCanvasStore } from './store';
 
 /**
  * Every area write, with the access confirmation in front of the ones that change who sees
@@ -26,7 +37,8 @@ import { postOps } from './schema-ops';
  * caller renders `dialog` once.
  *
  * Each action resolves `false` when the user cancels at the dialog, `true` once written,
- * and throws the API's error otherwise (the caller owns where the message appears).
+ * and throws the API's error otherwise (the caller owns where the message appears). Every
+ * write is recorded as one canvas undo step; `apply` is how Ctrl/Cmd+Z replays one.
  */
 export function useAreaActions(projectId: Id, model: SchemaModel) {
   const queryClient = useQueryClient();
@@ -36,7 +48,7 @@ export function useAreaActions(projectId: Id, model: SchemaModel) {
   } | null>(null);
 
   const confirmed = useCallback(
-    async (change: AreaChange): Promise<boolean> => {
+    async (changes: readonly AreaChange[]): Promise<boolean> => {
       let lines: string[];
       try {
         // Fresh, not cached: a grant added a minute ago must be in the sentence.
@@ -44,7 +56,7 @@ export function useAreaActions(projectId: Id, model: SchemaModel) {
           ...accessQueryOptions(projectId),
           staleTime: 0,
         });
-        lines = accessLines(access, model, change);
+        lines = changes.flatMap((change) => accessLines(access, model, change));
       } catch {
         // The confirmation is a courtesy on top of a write the caller may already make.
         return true;
@@ -69,6 +81,8 @@ export function useAreaActions(projectId: Id, model: SchemaModel) {
     new Set(ids.flatMap((id) => model.objects.entity[id]?.areaId ?? []));
   const namesOf = (ids: readonly Id[]): string[] =>
     ids.flatMap((id) => model.objects.entity[id]?.name ?? []);
+  const areaOf = (id: Id): Id | null => model.objects.entity[id]?.areaId ?? null;
+  const recordAreaEdit = useCanvasStore((state) => state.recordAreaEdit);
 
   return {
     /** The new area's id, or `null` when cancelled. */
@@ -76,18 +90,19 @@ export function useAreaActions(projectId: Id, model: SchemaModel) {
       const ids = visible(entityIds);
       if (ids.length === 0) return null;
       const id = crypto.randomUUID();
-      if (!(await confirmed({ tables: namesOf(ids), from: fromOf(ids), to: null }))) return null;
-      await postOps(
-        queryClient,
-        projectId,
-        groupOps(model, ids, {
-          id,
-          name: nextAreaName(areas),
-          color: nextAreaToken(areas),
-          ordinal: nextOrdinal(areas),
-        }),
-        'Group into area',
-      );
+      if (!(await confirmed([{ tables: namesOf(ids), from: fromOf(ids), to: null }]))) return null;
+      const area = {
+        id,
+        name: nextAreaName(areas),
+        color: nextAreaToken(areas),
+        ordinal: nextOrdinal(areas),
+      };
+      await postOps(queryClient, projectId, groupOps(model, ids, area), 'Group into area');
+      recordAreaEdit({
+        label: 'Group into area',
+        tables: ids.map((t) => ({ id: t, before: areaOf(t), after: id })),
+        area: { before: null, after: area },
+      });
       return id;
     },
 
@@ -96,14 +111,14 @@ export function useAreaActions(projectId: Id, model: SchemaModel) {
       const ops = moveOps(model, visible(entityIds), areaId);
       if (ops.length === 0) return true;
       const moved = ops.map((op) => op.id);
-      if (!(await confirmed({ tables: namesOf(moved), from: fromOf(moved), to: areaId })))
+      if (!(await confirmed([{ tables: namesOf(moved), from: fromOf(moved), to: areaId }])))
         return false;
-      await postOps(
-        queryClient,
-        projectId,
-        ops,
-        areaId === null ? 'Remove from area' : 'Add to area',
-      );
+      const label = areaId === null ? 'Remove from area' : 'Add to area';
+      await postOps(queryClient, projectId, ops, label);
+      recordAreaEdit({
+        label,
+        tables: moved.map((t) => ({ id: t, before: areaOf(t), after: areaId })),
+      });
       return true;
     },
 
@@ -113,24 +128,75 @@ export function useAreaActions(projectId: Id, model: SchemaModel) {
         .filter((e) => e.areaId === area.id && e.restricted !== true)
         .map((e) => e.id);
       if (
-        !(await confirmed({
-          tables: namesOf(members),
-          from: new Set([area.id]),
-          to: null,
-          ungroup: true,
-        }))
+        !(await confirmed([
+          {
+            tables: namesOf(members),
+            from: new Set([area.id]),
+            to: null,
+            ungroup: true,
+          },
+        ]))
       )
         return false;
       await postOps(queryClient, projectId, ungroupOps(model, area), 'Ungroup area');
+      recordAreaEdit({
+        label: 'Ungroup area',
+        tables: members.map((t) => ({ id: t, before: area.id, after: null })),
+        area: { before: areaSnapshot(area), after: null },
+      });
       return true;
     },
 
     async rename(area: Area, name: string): Promise<void> {
       await postOps(queryClient, projectId, [updateAreaOp(area, { name })], 'Rename area');
+      const before = areaSnapshot(area);
+      recordAreaEdit({
+        label: 'Rename area',
+        tables: [],
+        area: { before, after: { ...before, name } },
+      });
     },
 
     async recolour(area: Area, color: string): Promise<void> {
       await postOps(queryClient, projectId, [updateAreaOp(area, { color })], 'Recolour area');
+      const before = areaSnapshot(area);
+      recordAreaEdit({
+        label: 'Recolour area',
+        tables: [],
+        area: { before, after: { ...before, color } },
+      });
+    },
+
+    /**
+     * Undo (`before`) or redo (`after`) a recorded edit as one batch, behind the same access
+     * confirmation as the gesture. Resolves `false` when cancelled; nothing is recorded.
+     */
+    async apply(edit: AreaEdit, side: EditSide): Promise<boolean> {
+      const ops = areaEditOps(model, edit, side);
+      if (ops.length === 0) return true;
+      const deleted =
+        edit.area?.[side] === null ? (edit.area.before?.id ?? edit.area.after?.id) : undefined;
+      const moving = edit.tables.filter(
+        (t) => model.objects.entity[t.id]?.restricted !== true && areaOf(t.id) !== t[side],
+      );
+      const changes = [...new Set(moving.map((t) => t[side]))].map((to) => {
+        const ids = moving.filter((t) => t[side] === to).map((t) => t.id);
+        const from = fromOf(ids);
+        return {
+          tables: namesOf(ids),
+          from,
+          to,
+          ungroup: deleted !== undefined && from.has(deleted),
+        };
+      });
+      if (!(await confirmed(changes))) return false;
+      await postOps(
+        queryClient,
+        projectId,
+        ops,
+        `${side === 'before' ? 'Undo' : 'Redo'}: ${edit.label}`,
+      );
+      return true;
     },
 
     dialog: (<AccessConfirm lines={asking?.lines ?? null} onSettle={settle} />) as ReactNode,
