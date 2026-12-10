@@ -186,6 +186,7 @@ model User {
   /// Appearance theme and colour variant (contracts' APPEARANCE_THEMES). `theme` above is the mode.
   uiTheme               String               @default("studio") @map("ui_theme")
   uiVariant             String               @default("jade") @map("ui_variant")
+  uiWire                String               @default("electric") @map("ui_wire")
   /// TOTP shared secret, encrypted with the app key before it reaches the DB.
   totpSecret            String?              @map("totp_secret")
   totpConfirmedAt       DateTime?            @map("totp_confirmed_at") @db.Timestamptz(6)

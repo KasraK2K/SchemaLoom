@@ -49,6 +49,15 @@ export const THEME_INFO: Readonly<Record<AppearanceTheme, ThemeInfo>> = {
       ice: { label: 'Ice', swatch: '#7fd4f5' },
     },
   },
+  pulse: {
+    label: 'Pulse',
+    summary: 'Neon on plum: glowing wires, pill controls',
+    variants: {
+      violet: { label: 'Violet', swatch: '#a05cff' },
+      synth: { label: 'Synth', swatch: '#ff5fd2' },
+      aqua: { label: 'Aqua', swatch: '#5ff0ff' },
+    },
+  },
 };
 
 /** The contract's order: the first variant is a theme's default. */

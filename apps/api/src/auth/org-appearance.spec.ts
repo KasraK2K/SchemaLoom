@@ -32,7 +32,7 @@ describe('applyOrgAppearance (docs/phase17/ORG-DEFAULT.md §2)', () => {
     await applyOrgAppearance(tx as unknown as Prisma.TransactionClient, 'usr_new', ORG);
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: 'usr_new' },
-      data: { uiTheme: 'blueprint', uiVariant: 'graphite', theme: 'dark' },
+      data: { uiTheme: 'blueprint', uiVariant: 'graphite', uiWire: 'electric', theme: 'dark' },
     });
   });
 
@@ -83,7 +83,7 @@ describe('invite sign-up starts on the org default', () => {
     await run();
     expect(tx.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { uiTheme: 'blueprint', uiVariant: 'graphite', theme: 'dark' },
+        data: { uiTheme: 'blueprint', uiVariant: 'graphite', uiWire: 'electric', theme: 'dark' },
       }),
     );
   });

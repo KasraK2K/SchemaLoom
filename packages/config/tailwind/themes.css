@@ -589,3 +589,149 @@
   --color-accent-border: #22566b;
   --color-on-accent: #04161e;
 }
+
+/* ═════════════════════════════════ Pulse ═════════════════════════════════ */
+/* Neon on plum (after designpass.dev): Geist on a deep plum dot grid, rounded dark cards
+   with soft lifts, pill controls, and links that glow and carry a travelling pulse
+   (link-edge.tsx, globals.css). Light mode is "Paper": white cards, zinc ink, the same
+   neon. `--sl-spark` is the second neon each variant pairs its accent with. */
+
+:root[data-theme='pulse'] {
+  /* The designpass controls (packages/ui/src/designpass) read these. */
+  --dp-accent: var(--color-accent);
+  --dp-accent-contrast: var(--color-on-accent);
+  --dp-text: var(--color-text);
+  --dp-bg: var(--color-surface);
+  --dp-control-track: var(--color-surface-sunken);
+  --dp-surface-solid: var(--color-surface-raised);
+  --dp-elevation-lg: var(--shadow-popover);
+  --dp-radius-sm: 10px;
+  --dp-radius-xl: 16px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --sl-header-py: 9px;
+  --ghost-opacity: 0.6;
+  --ghost-border: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  --ghost-area: color-mix(in srgb, var(--color-accent) 7%, transparent);
+  --color-area-1: color-mix(in srgb, var(--area-hue-1) 12%, transparent);
+  --color-area-2: color-mix(in srgb, var(--area-hue-2) 12%, transparent);
+  --color-area-3: color-mix(in srgb, var(--area-hue-3) 12%, transparent);
+  --color-area-4: color-mix(in srgb, var(--area-hue-4) 12%, transparent);
+  --color-area-5: color-mix(in srgb, var(--area-hue-5) 12%, transparent);
+  --color-area-6: color-mix(in srgb, var(--area-hue-6) 12%, transparent);
+  --color-area-7: color-mix(in srgb, var(--area-hue-7) 12%, transparent);
+  --color-area-8: color-mix(in srgb, var(--area-hue-8) 12%, transparent);
+  --color-area-9: color-mix(in srgb, var(--area-hue-9) 12%, transparent);
+  --color-area-10: color-mix(in srgb, var(--area-hue-10) 12%, transparent);
+  --color-area-11: color-mix(in srgb, var(--area-hue-11) 12%, transparent);
+  --color-area-12: color-mix(in srgb, var(--area-hue-12) 12%, transparent);
+  --color-area-13: color-mix(in srgb, var(--area-hue-13) 12%, transparent);
+  --color-area-14: color-mix(in srgb, var(--area-hue-14) 12%, transparent);
+  --color-area-15: color-mix(in srgb, var(--area-hue-15) 12%, transparent);
+  --color-area-16: color-mix(in srgb, var(--area-hue-16) 12%, transparent);
+  --color-area-1-border: color-mix(in srgb, var(--area-hue-1) 50%, var(--color-canvas));
+  --color-area-2-border: color-mix(in srgb, var(--area-hue-2) 50%, var(--color-canvas));
+  --color-area-3-border: color-mix(in srgb, var(--area-hue-3) 50%, var(--color-canvas));
+  --color-area-4-border: color-mix(in srgb, var(--area-hue-4) 50%, var(--color-canvas));
+  --color-area-5-border: color-mix(in srgb, var(--area-hue-5) 50%, var(--color-canvas));
+  --color-area-6-border: color-mix(in srgb, var(--area-hue-6) 50%, var(--color-canvas));
+  --color-area-7-border: color-mix(in srgb, var(--area-hue-7) 50%, var(--color-canvas));
+  --color-area-8-border: color-mix(in srgb, var(--area-hue-8) 50%, var(--color-canvas));
+  --color-area-9-border: color-mix(in srgb, var(--area-hue-9) 50%, var(--color-canvas));
+  --color-area-10-border: color-mix(in srgb, var(--area-hue-10) 50%, var(--color-canvas));
+  --color-area-11-border: color-mix(in srgb, var(--area-hue-11) 50%, var(--color-canvas));
+  --color-area-12-border: color-mix(in srgb, var(--area-hue-12) 50%, var(--color-canvas));
+  --color-area-13-border: color-mix(in srgb, var(--area-hue-13) 50%, var(--color-canvas));
+  --color-area-14-border: color-mix(in srgb, var(--area-hue-14) 50%, var(--color-canvas));
+  --color-area-15-border: color-mix(in srgb, var(--area-hue-15) 50%, var(--color-canvas));
+  --color-area-16-border: color-mix(in srgb, var(--area-hue-16) 50%, var(--color-canvas));
+}
+:root[data-theme='pulse']:not(.dark) {
+  --color-canvas: color-mix(in oklab, #f7f7f9 98%, var(--color-accent));
+  --sl-bloom: 6%;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: color-mix(in oklab, #f4f4f5 94%, var(--color-accent));
+  --color-surface-hover: color-mix(in oklab, #ececef 90%, var(--color-accent));
+  --color-border: color-mix(in oklab, #e4e4e7 92%, var(--color-accent));
+  --color-border-strong: color-mix(in oklab, #c4c4cc 88%, var(--color-accent));
+  --color-text: #09090b;
+  --color-text-muted: #52525b;
+  --color-text-subtle: #6b6b75;
+  --shadow-panel: 0 1px 2px rgb(41 37 54 / 0.05), 0 14px 28px -12px rgb(41 37 54 / 0.14);
+  --shadow-node: 0 2px 4px rgb(41 37 54 / 0.05), 0 14px 28px -12px rgb(41 37 54 / 0.16);
+  --shadow-popover: 0 22px 50px -20px rgb(41 37 54 / 0.3), 0 8px 20px -14px rgb(41 37 54 / 0.2);
+}
+:root[data-theme='pulse'].dark {
+  --color-canvas: color-mix(in oklab, #100d15 94%, var(--color-accent));
+  --sl-bloom: 14%;
+  --color-surface: #17131d;
+  --color-surface-raised: #1c1724;
+  --color-surface-sunken: rgb(255 255 255 / 0.04);
+  --color-surface-hover: rgb(255 255 255 / 0.08);
+  --color-border: rgb(255 255 255 / 0.09);
+  --color-border-strong: rgb(255 255 255 / 0.18);
+  --color-text: #f6f4f9;
+  --color-text-muted: #b5aec0;
+  --color-text-subtle: #8d8699;
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 18px 40px -20px rgb(0 0 0 / 0.75);
+  --shadow-node: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 16px 32px -14px rgb(0 0 0 / 0.8);
+  --shadow-popover: 0 22px 50px -20px rgb(0 0 0 / 0.8), 0 8px 20px -14px rgb(0 0 0 / 0.5);
+}
+
+/* Pulse variants */
+:root[data-theme='pulse']:not(.dark) {
+  --color-accent: #7c3aed;
+  --color-accent-hover: #6d28d9;
+  --color-accent-text: #6d28d9;
+  --color-accent-subtle: rgb(124 58 237 / 0.1);
+  --color-accent-border: rgb(124 58 237 / 0.38);
+  --color-on-accent: #ffffff;
+  --sl-spark: #db2777;
+}
+:root[data-theme='pulse'].dark {
+  --color-accent: #8b3dff;
+  --color-accent-hover: #9a55ff;
+  --color-accent-text: #c09bff;
+  --color-accent-subtle: rgb(160 92 255 / 0.16);
+  --color-accent-border: rgb(160 92 255 / 0.45);
+  --color-on-accent: #ffffff;
+  --sl-spark: #ff5fd2;
+}
+:root[data-theme='pulse'][data-variant='synth']:not(.dark) {
+  --color-accent: #be185d;
+  --color-accent-hover: #9d174d;
+  --color-accent-text: #be185d;
+  --color-accent-subtle: rgb(219 39 119 / 0.1);
+  --color-accent-border: rgb(219 39 119 / 0.38);
+  --color-on-accent: #ffffff;
+  --sl-spark: #0891b2;
+}
+:root[data-theme='pulse'][data-variant='synth'].dark {
+  --color-accent: #ff5fd2;
+  --color-accent-hover: #ff7ddb;
+  --color-accent-text: #ff8fe0;
+  --color-accent-subtle: rgb(255 95 210 / 0.15);
+  --color-accent-border: rgb(255 95 210 / 0.45);
+  --color-on-accent: #1f0618;
+  --sl-spark: #5ff0ff;
+}
+:root[data-theme='pulse'][data-variant='aqua']:not(.dark) {
+  --color-accent: #0e7490;
+  --color-accent-hover: #155e75;
+  --color-accent-text: #0e7490;
+  --color-accent-subtle: rgb(14 116 144 / 0.1);
+  --color-accent-border: rgb(14 116 144 / 0.38);
+  --color-on-accent: #ffffff;
+  --sl-spark: #7c3aed;
+}
+:root[data-theme='pulse'][data-variant='aqua'].dark {
+  --color-accent: #5ff0ff;
+  --color-accent-hover: #86f4ff;
+  --color-accent-text: #8ff5ff;
+  --color-accent-subtle: rgb(95 240 255 / 0.13);
+  --color-accent-border: rgb(95 240 255 / 0.42);
+  --color-on-accent: #041a1f;
+  --sl-spark: #a05cff;
+}

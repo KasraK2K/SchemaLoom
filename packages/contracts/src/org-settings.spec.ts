@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { applyOrgSettingsPatch, orgSettingsPatchSchema, readOrgSettings } from './org-settings.js';
 
 const AI_OFF = { allowPersonalIntegrations: false, personalProviders: [] };
-const GRAPHITE = { theme: 'blueprint', variant: 'graphite', mode: 'system' } as const;
+const GRAPHITE = {
+  theme: 'blueprint',
+  variant: 'graphite',
+  wire: 'electric',
+  mode: 'system',
+} as const;
 
 describe('org settings (docs/phase17/ORG-DEFAULT.md)', () => {
   it('a partial patch keeps the keys it does not send', () => {

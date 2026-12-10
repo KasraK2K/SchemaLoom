@@ -26,4 +26,12 @@ describe('appearance', () => {
       DEFAULT_APPEARANCE,
     );
   });
+
+  it('takes a wire style, defaults a missing one, and refuses an unknown one', () => {
+    const base = { theme: 'pulse', variant: 'violet', mode: 'dark' };
+    expect(appearanceInputSchema.parse({ ...base, wire: 'rope' }).wire).toBe('rope');
+    // An org default saved before wires existed still reads back.
+    expect(readAppearance(base)).toEqual({ ...base, wire: 'electric' });
+    expect(appearanceInputSchema.safeParse({ ...base, wire: 'laser' }).success).toBe(false);
+  });
 });

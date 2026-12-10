@@ -1,9 +1,10 @@
 'use client';
 
-import { Button } from '@schemaloom/ui';
+import { Button, SlideToggle, SpringAccordion, SpringSelect } from '@schemaloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useTheme } from '@/components/theme-provider';
 import { useEngine } from '@/engines';
 import { AiErrorText, ModelPicker } from '@/features/ai-integrations/model-picker';
 import { irQueryOptions } from '@/features/canvas/ir-query';
@@ -277,19 +278,33 @@ function ModelsPane({
   const models = useQuery(ormCodeQueryOptions(projectId, orm, entityIds));
   if (models.error !== null) return null;
   const label = ORMS.find((o) => o.id === orm)?.label ?? orm;
+  const pulse = useTheme().look.theme === 'pulse';
+  const body =
+    models.data === undefined ? (
+      <p className="text-text-subtle">Loading…</p>
+    ) : (
+      <>
+        <CodeBlock text={models.data.text} label={`${label} models`} />
+        {models.data.incomplete && (
+          <p className="text-text-muted">Some objects are not included because of your access.</p>
+        )}
+      </>
+    );
+  if (pulse) {
+    return (
+      <SpringAccordion
+        flush
+        type="multiple"
+        defaultValue={['models']}
+        items={[{ id: 'models', title: `Models (${label})`, content: body }]}
+        className="text-xs"
+      />
+    );
+  }
   return (
     <details open className="flex flex-col gap-1 text-xs">
       <summary className="cursor-pointer text-text-muted">Models ({label})</summary>
-      {models.data === undefined ? (
-        <p className="text-text-subtle">Loading…</p>
-      ) : (
-        <>
-          <CodeBlock text={models.data.text} label={`${label} models`} />
-          {models.data.incomplete && (
-            <p className="text-text-muted">Some objects are not included because of your access.</p>
-          )}
-        </>
-      )}
+      {body}
     </details>
   );
 }
@@ -320,6 +335,7 @@ function ThreadView({
   );
   const [orm, setOrm] = useRememberedOrm(orms);
   const [mode, setMode] = useState<AiMode>('query');
+  const pulse = useTheme().look.theme === 'pulse';
   const [content, setContent] = useState('');
   const [live, setLive] = useState<Live | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -428,24 +444,53 @@ function ThreadView({
         }}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <div role="radiogroup" aria-label="Mode" className="flex gap-1">
-            {(orms.length > 0 ? MODES : MODES.filter((m) => m.id !== 'code')).map((m) => (
-              <Button
-                key={m.id}
-                type="button"
-                size="sm"
-                variant={mode === m.id ? 'primary' : 'ghost'}
-                role="radio"
-                aria-checked={mode === m.id}
-                onClick={() => {
-                  setMode(m.id);
-                }}
-              >
-                {m.label}
-              </Button>
-            ))}
-          </div>
-          {mode === 'code' && orm !== null && (
+          {pulse ? (
+            <SlideToggle
+              ariaLabel="Mode"
+              size={24}
+              value={mode}
+              onChange={setMode}
+              options={(orms.length > 0 ? MODES : MODES.filter((m) => m.id !== 'code')).map(
+                (m) => ({
+                  value: m.id,
+                  label: m.label,
+                }),
+              )}
+              className="text-xs"
+            />
+          ) : (
+            <div role="radiogroup" aria-label="Mode" className="flex gap-1">
+              {(orms.length > 0 ? MODES : MODES.filter((m) => m.id !== 'code')).map((m) => (
+                <Button
+                  key={m.id}
+                  type="button"
+                  size="sm"
+                  variant={mode === m.id ? 'primary' : 'ghost'}
+                  role="radio"
+                  aria-checked={mode === m.id}
+                  onClick={() => {
+                    setMode(m.id);
+                  }}
+                >
+                  {m.label}
+                </Button>
+              ))}
+            </div>
+          )}
+          {mode === 'code' && orm !== null && pulse && (
+            <div className="w-40">
+              <SpringSelect
+                ariaLabel="ORM"
+                value={orm}
+                onChange={setOrm}
+                options={ORMS.filter((o) => orms.includes(o.id)).map((o) => ({
+                  value: o.id,
+                  label: o.label,
+                }))}
+              />
+            </div>
+          )}
+          {mode === 'code' && orm !== null && !pulse && (
             <select
               aria-label="ORM"
               value={orm}

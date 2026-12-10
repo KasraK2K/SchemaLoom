@@ -10,6 +10,7 @@
 @custom-variant theme-blueprint (&:where([data-theme='blueprint'], [data-theme='blueprint'] *));
 @custom-variant theme-float (&:where([data-theme='float'], [data-theme='float'] *));
 @custom-variant theme-compact (&:where([data-theme='compact'], [data-theme='compact'] *));
+@custom-variant theme-pulse (&:where([data-theme='pulse'], [data-theme='pulse'] *));
 
 /**
  * Tailwind v4 scans the project it is built from. It does NOT follow a workspace
@@ -164,4 +165,43 @@ div.react-flow {
 .react-flow .react-flow__node:hover .sl-handle--node {
   opacity: 0;
   pointer-events: none;
+}
+
+/**
+ * ── Pulse ──────────────────────────────────────────────────────────────────────────
+ * A violet bloom behind the dot grid and neon port dots. The wires themselves are
+ * NodeGraph's (designpass.dev), drawn by wire-fx.tsx.
+ */
+[data-theme='pulse'] body,
+[data-theme='pulse'] div.react-flow {
+  background-image:
+    radial-gradient(
+      ellipse at 18% 0%,
+      color-mix(in srgb, var(--color-accent) var(--sl-bloom), transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse at 100% 100%,
+      color-mix(in srgb, var(--sl-spark) calc(var(--sl-bloom) / 2), transparent),
+      transparent 50%
+    );
+  background-attachment: fixed;
+}
+[data-theme='pulse'] div.react-flow {
+  --xy-background-pattern-dots-color-default: color-mix(
+    in srgb,
+    var(--color-text) 16%,
+    transparent
+  );
+}
+[data-theme='pulse'] ::selection {
+  background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+[data-theme='pulse'] .react-flow .sl-handle {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--color-accent);
+  background-color: var(--color-surface-raised);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-accent) 70%, transparent);
 }

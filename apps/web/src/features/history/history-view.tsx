@@ -10,11 +10,13 @@ import {
   cn,
   Loading,
   SkeletonRows,
+  SpringSelect,
 } from '@schemaloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTheme } from '@/components/theme-provider';
 import { useEngine } from '@/engines';
 import { irQueryOptions } from '@/features/canvas/ir-query';
 import { projectShellQueryOptions } from '@/features/change-requests/change-requests-api';
@@ -357,6 +359,7 @@ function DiffPane({
   readonly onDeleted: () => void;
 }) {
   const diff = useQuery(diffQueryOptions(projectId, snapshot.id, compareTo));
+  const pulse = useTheme().look.theme === 'pulse';
   // The live diff also carries `fullView` and the counts the restore dialog needs.
   const live = useQuery(diffQueryOptions(projectId, snapshot.id, null));
   const ir = useQuery(irQueryOptions(projectId));
@@ -375,23 +378,42 @@ function DiffPane({
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-sm font-medium text-text">{snapshot.name}</h1>
         <span className="text-xs text-text-muted">→</span>
-        <select
-          aria-label="Compare with"
-          value={compareTo ?? ''}
-          onChange={(e) => {
-            onCompareTo(e.target.value === '' ? null : e.target.value);
-          }}
-          className="h-7 rounded border border-border bg-surface px-1 text-xs text-text"
-        >
-          <option value="">Current schema</option>
-          {snapshots
-            .filter((s) => s.id !== snapshot.id)
-            .map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-        </select>
+        {pulse ? (
+          <div className="w-56">
+            <SpringSelect
+              ariaLabel="Compare with"
+              value={compareTo ?? ''}
+              onChange={(v) => {
+                onCompareTo(v === '' ? null : v);
+              }}
+              options={[
+                { value: '', label: 'Current schema' },
+                ...snapshots
+                  .filter((s) => s.id !== snapshot.id)
+                  .map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              searchable={snapshots.length > 8}
+            />
+          </div>
+        ) : (
+          <select
+            aria-label="Compare with"
+            value={compareTo ?? ''}
+            onChange={(e) => {
+              onCompareTo(e.target.value === '' ? null : e.target.value);
+            }}
+            className="h-7 rounded border border-border bg-surface px-1 text-xs text-text"
+          >
+            <option value="">Current schema</option>
+            {snapshots
+              .filter((s) => s.id !== snapshot.id)
+              .map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+          </select>
+        )}
         <Button
           size="sm"
           variant={showSql && !sqlBlocked ? 'outline' : 'ghost'}

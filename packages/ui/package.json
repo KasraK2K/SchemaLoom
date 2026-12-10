@@ -39,6 +39,7 @@
     "@types/react": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "@types/react-dom": "^19.1.0"
   }
 }

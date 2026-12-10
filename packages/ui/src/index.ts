@@ -56,3 +56,7 @@ export {
   type ToastProps,
 } from './toast.js';
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip.js';
+// designpass.dev controls (MIT, Ernest Liu). The web app shows them in the Pulse theme.
+export { default as SlideToggle, type SlideToggleOption } from './designpass/slide-toggle.js';
+export { default as SpringSelect, type SpringSelectOption } from './designpass/spring-select.js';
+export { default as SpringAccordion } from './designpass/spring-accordion.js';

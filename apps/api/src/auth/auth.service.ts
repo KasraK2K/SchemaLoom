@@ -518,6 +518,7 @@ export class AuthService implements OnModuleInit {
         theme: true,
         uiTheme: true,
         uiVariant: true,
+        uiWire: true,
         emailVerifiedAt: true,
         totpConfirmedAt: true,
       },
@@ -532,6 +533,7 @@ export class AuthService implements OnModuleInit {
       appearance: readAppearance({
         theme: user.uiTheme,
         variant: user.uiVariant,
+        wire: user.uiWire,
         mode: user.theme,
       }),
       emailVerified: user.emailVerifiedAt !== null,
@@ -544,7 +546,12 @@ export class AuthService implements OnModuleInit {
   async setAppearance(userId: string, appearance: Appearance): Promise<Appearance> {
     await this.prisma.user.update({
       where: { id: userId },
-      data: { uiTheme: appearance.theme, uiVariant: appearance.variant, theme: appearance.mode },
+      data: {
+        uiTheme: appearance.theme,
+        uiVariant: appearance.variant,
+        uiWire: appearance.wire,
+        theme: appearance.mode,
+      },
     });
     return appearance;
   }

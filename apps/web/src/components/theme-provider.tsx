@@ -10,7 +10,7 @@ import {
   THEME_STORAGE_KEY,
   applyLook,
   applyTheme,
-  isLook,
+  parseLook,
   isTheme,
   readStoredLook,
   readStoredTheme,
@@ -22,7 +22,7 @@ interface ThemeContextValue {
   /** The light/dark/system mode. */
   theme: Theme;
   setTheme: (theme: Theme) => void;
-  /** The appearance theme and colour variant. */
+  /** The appearance theme, colour variant and Pulse wire style. */
   look: Look;
   /** Theme, variant and mode together, saved to the account as one value. */
   setAppearance: (look: Look, mode: Theme) => void;
@@ -83,8 +83,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       .then((a) => {
         if (cancelled || a === null) return;
         signedIn.current = true;
-        const fromAccount = { theme: a.theme, variant: a.variant };
-        if (isLook(fromAccount)) {
+        const fromAccount = parseLook(a);
+        if (fromAccount !== null) {
           setLookState(fromAccount);
           applyLook(fromAccount);
           store(LOOK_STORAGE_KEY, JSON.stringify(fromAccount));

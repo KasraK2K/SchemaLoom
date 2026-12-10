@@ -20,6 +20,6 @@ export async function applyOrgAppearance(
   if (look === null) return;
   await tx.user.update({
     where: { id: userId },
-    data: { uiTheme: look.theme, uiVariant: look.variant, theme: look.mode },
+    data: { uiTheme: look.theme, uiVariant: look.variant, uiWire: look.wire, theme: look.mode },
   });
 }

@@ -1,16 +1,27 @@
 'use client';
 
-import { APPEARANCE_THEME_IDS, type AppearanceTheme } from '@schemaloom/contracts';
-import { cn } from '@schemaloom/ui';
+import {
+  APPEARANCE_THEME_IDS,
+  WIRE_STYLES,
+  type AppearanceTheme,
+  type WireStyle,
+} from '@schemaloom/contracts';
+import { cn, SlideToggle } from '@schemaloom/ui';
 import type { CSSProperties } from 'react';
+import { useTheme } from '@/components/theme-provider';
 import { THEME_INFO, variantsOf } from '@/lib/appearance';
 import type { Look, Theme } from '@/lib/theme';
 
 const MODES: readonly Theme[] = ['light', 'dark', 'system'];
 const MODE_LABEL: Record<Theme, string> = { light: 'Light', dark: 'Dark', system: 'System' };
+const WIRE_LABEL: Record<WireStyle, string> = {
+  electric: 'Electric',
+  pulse: 'Pulse',
+  rope: 'Rope',
+};
 
 /**
- * The theme cards, their colour swatches and the mode switch. Controlled: the personal
+ * The theme cards, their colour swatches, Pulse's wire style and the mode switch. Controlled: the personal
  * Appearance panel applies a click at once, the org default (Settings → General) holds it
  * until Save. `look` is null when nothing is chosen, so no card is marked.
  */
@@ -27,8 +38,11 @@ export function AppearancePicker({
   const lookOf = (id: AppearanceTheme): Look => ({
     theme: id,
     variant: look?.theme === id ? look.variant : (variantsOf(id)[0] ?? ''),
+    wire: look?.wire ?? 'electric',
   });
   const current = look ?? lookOf('studio');
+  // The page's own theme decides the control: a Pulse page shows designpass's toggle.
+  const pulse = useTheme().look.theme === 'pulse';
 
   return (
     <div className="flex flex-col gap-3">
@@ -77,7 +91,7 @@ export function AppearancePicker({
                       aria-label={v?.label ?? variant}
                       title={v?.label ?? variant}
                       onClick={() => {
-                        onChange({ theme: id, variant }, mode);
+                        onChange({ ...lookOf(id), variant }, mode);
                       }}
                       style={{ backgroundColor: v?.swatch }}
                       className={cn(
@@ -95,34 +109,26 @@ export function AppearancePicker({
         })}
       </div>
 
-      <div className="flex items-center gap-3">
-        <span className="text-sm text-text-muted">Mode</span>
-        <div
-          role="radiogroup"
-          aria-label="Mode"
-          className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5"
-        >
-          {MODES.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => {
-                onChange(current, m);
-              }}
-              className={cn(
-                'rounded-md px-3 py-1 text-sm font-medium transition-colors',
-                mode === m
-                  ? 'bg-surface-raised text-text shadow-panel'
-                  : 'text-text-muted hover:text-text',
-              )}
-            >
-              {MODE_LABEL[m]}
-            </button>
-          ))}
-        </div>
-      </div>
+      {current.theme === 'pulse' && (
+        <Segmented
+          label="Wire"
+          pulse={pulse}
+          value={current.wire}
+          options={WIRE_STYLES.map((w) => ({ value: w, label: WIRE_LABEL[w] }))}
+          onChange={(wire) => {
+            onChange({ ...current, wire }, mode);
+          }}
+        />
+      )}
+      <Segmented
+        label="Mode"
+        pulse={pulse}
+        value={mode}
+        options={MODES.map((m) => ({ value: m, label: MODE_LABEL[m] }))}
+        onChange={(m) => {
+          onChange(current, m);
+        }}
+      />
     </div>
   );
 }
@@ -212,6 +218,42 @@ function ThemePreview({
       </span>
     );
   }
+  if (theme === 'pulse') {
+    // Plum dot grid, rounded dark cards, a glowing curved wire between two port dots.
+    const card = (left: number, top: number, h: number, edge: string) =>
+      box({
+        left,
+        top,
+        width: 34,
+        height: h,
+        borderRadius: 7,
+        background: '#1c1724',
+        border: `1px solid ${edge}`,
+        boxShadow: '0 8px 16px -8px rgb(0 0 0 / .7)',
+      });
+    return (
+      <span
+        className={frame}
+        style={{
+          background: '#120f17 radial-gradient(#2b2433 1px, transparent 1px) 0 0 / 8px 8px',
+        }}
+      >
+        {card(8, 10, 26, 'rgb(255 255 255 / .12)')}
+        {card(70, 36, 32, `${a}99`)}
+        <svg aria-hidden="true" className="absolute inset-0" width="112" height="80">
+          <path
+            d="M42 24 C58 24 54 46 70 46"
+            fill="none"
+            stroke={a}
+            strokeWidth="1.5"
+            style={{ filter: `drop-shadow(0 0 3px ${a})` }}
+          />
+          <circle cx="42" cy="24" r="2.5" fill={a} />
+          <circle cx="70" cy="46" r="2.5" fill={a} />
+        </svg>
+      </span>
+    );
+  }
   if (theme === 'compact') {
     // Dense striped tables, straight links, thin chrome.
     const rows = (left: number, top: number, count: number, edge: string) => (
@@ -294,5 +336,63 @@ function ThemePreview({
         borderLeft: '1px solid #2e3130',
       })}
     </span>
+  );
+}
+
+/** A labelled one-of-a-few switch: designpass's SlideToggle on a Pulse page, a plain
+ *  segmented radio group everywhere else. */
+function Segmented<T extends string>({
+  label,
+  pulse,
+  value,
+  options,
+  onChange,
+}: {
+  readonly label: string;
+  readonly pulse: boolean;
+  readonly value: T;
+  readonly options: readonly { value: T; label: string }[];
+  readonly onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-10 text-sm text-text-muted">{label}</span>
+      {pulse ? (
+        <SlideToggle
+          ariaLabel={label}
+          size={26}
+          value={value}
+          onChange={onChange}
+          options={options}
+          className="text-sm"
+        />
+      ) : (
+        <div
+          role="radiogroup"
+          aria-label={label}
+          className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5"
+        >
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={value === o.value}
+              onClick={() => {
+                onChange(o.value);
+              }}
+              className={cn(
+                'rounded-md px-3 py-1 text-sm font-medium transition-colors',
+                value === o.value
+                  ? 'bg-surface-raised text-text shadow-panel'
+                  : 'text-text-muted hover:text-text',
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

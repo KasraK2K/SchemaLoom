@@ -103,4 +103,6 @@ export {
   type Appearance,
   type AppearanceMode,
   type AppearanceTheme,
+  WIRE_STYLES,
+  type WireStyle,
 } from './appearance.js';

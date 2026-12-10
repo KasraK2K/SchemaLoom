@@ -89,6 +89,15 @@ import { parseHandleId } from './handles';
 import { GRID_SIZE, autoLayout, snap, unstack } from './layout';
 import { irQueryKey } from './ir-query';
 import { LinkEdge } from './link-edge';
+import {
+  LiveWire,
+  SNAP_RADIUS,
+  WireFxContext,
+  WireLanding,
+  type HandleSide,
+  type WireLandingApi,
+} from './wire-fx';
+import { useTheme } from '@/components/theme-provider';
 import { deleteLinkOp, postOps } from './schema-ops';
 import { applySelectChanges } from './selection';
 import { useCanvasStore } from './store';
@@ -369,6 +378,14 @@ export function CanvasSurface({
     [connectionContext],
   );
 
+  // Pulse draws NodeGraph's wires (wire-fx.tsx): the electric live wire while dragging and
+  // the landing once a link is made. The landing needs to know which end was dropped on.
+  const { theme: lookTheme, wire } = useTheme().look;
+  const pulse = lookTheme === 'pulse';
+  const dragFrom = useRef<HandleSide>('source');
+  const landing = useRef<WireLandingApi>(null);
+  const wireFx = useMemo(() => ({ isValid, dragFrom, wire }), [isValid, wire]);
+
   /**
    * Why the rejection lives here and not in `onConnect`: React Flow calls `onConnect` only
    * for a connection `isValidConnection` already accepted, so a refused drag would end in
@@ -411,6 +428,7 @@ export function CanvasSurface({
     (connection: Connection) => {
       const check = checkConnection(connectionContext, connection);
       if (!check.ok || check.linkKindId === null) return;
+      landing.current?.land(connection, dragFrom.current === 'source' ? 'target' : 'source', wire);
       const sourceField = parseHandleId(connection.sourceHandle)?.fieldId ?? null;
       const targetField = parseHandleId(connection.targetHandle)?.fieldId ?? null;
       void createLink(queryClient, projectId, {
@@ -426,7 +444,7 @@ export function CanvasSurface({
           setMessage('The link could not be saved.');
         });
     },
-    [connectionContext, projectId, queryClient],
+    [connectionContext, projectId, queryClient, wire],
   );
 
   // ── entity create / link delete: ops through `/schema/ops`, then an IR refetch ───────
@@ -1142,190 +1160,195 @@ export function CanvasSurface({
   return docked(
     <>
       <CrowFootDefs />
-      <ReactFlow<AppNode, AppEdge>
-        nodes={shownNodes}
-        edges={shownEdges}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        onNodesChange={handleNodesChange}
-        onEdgesChange={handleEdgesChange}
-        nodesDraggable={!readOnly}
-        nodesConnectable={!readOnly}
-        onNodeDragStart={onNodeDragStart}
-        onNodeDrag={onNodeDrag}
-        onNodeDragStop={onNodeDragStop}
-        onConnect={onConnect}
-        onConnectEnd={onConnectEnd}
-        isValidConnection={isValid}
-        onNodeContextMenu={(event, node) => {
-          event.preventDefault();
-          if (isTable(node)) setMenu({ x: event.clientX, y: event.clientY, entityId: node.id });
-        }}
-        onPaneContextMenu={(event) => {
-          event.preventDefault();
-          setMenu({ x: event.clientX, y: event.clientY, entityId: null });
-        }}
-        onEdgeContextMenu={(event, edge) => {
-          event.preventDefault();
-          if (isGhostNodeId(edge.id)) return;
-          setMenu({ x: event.clientX, y: event.clientY, entityId: null, linkId: edge.id });
-        }}
-        multiSelectionKeyCode={MULTI_SELECT_KEYS}
-        snapToGrid
-        snapGrid={SNAP}
-        minZoom={0.05}
-        maxZoom={2}
-        fitView
-        fitViewOptions={{ padding: fitPadding(0.1) }}
-        // Item 8: React Flow's own culling. 300 cards is ~4,500 field rows, and the ones
-        // outside the viewport cost nothing if they are never mounted.
-        onlyRenderVisibleElements
-        // Deleting schema is an op with a version check, not a keystroke on a canvas.
-        deleteKeyCode={null}
-        // No "React Flow" link in the corner (owner's call). React Flow is MIT; the
-        // attribution is a request, not a licence term.
-        proOptions={{ hideAttribution: true }}
-      >
-        {/* The canvas grid is the theme's: dots (Studio), a minor and major ruled grid
+      <WireFxContext value={wireFx}>
+        <ReactFlow<AppNode, AppEdge>
+          nodes={shownNodes}
+          edges={shownEdges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={handleEdgesChange}
+          nodesDraggable={!readOnly}
+          nodesConnectable={!readOnly}
+          onNodeDragStart={onNodeDragStart}
+          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
+          onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
+          isValidConnection={isValid}
+          connectionLineComponent={pulse ? LiveWire : undefined}
+          connectionRadius={pulse ? SNAP_RADIUS : undefined}
+          onNodeContextMenu={(event, node) => {
+            event.preventDefault();
+            if (isTable(node)) setMenu({ x: event.clientX, y: event.clientY, entityId: node.id });
+          }}
+          onPaneContextMenu={(event) => {
+            event.preventDefault();
+            setMenu({ x: event.clientX, y: event.clientY, entityId: null });
+          }}
+          onEdgeContextMenu={(event, edge) => {
+            event.preventDefault();
+            if (isGhostNodeId(edge.id)) return;
+            setMenu({ x: event.clientX, y: event.clientY, entityId: null, linkId: edge.id });
+          }}
+          multiSelectionKeyCode={MULTI_SELECT_KEYS}
+          snapToGrid
+          snapGrid={SNAP}
+          minZoom={0.05}
+          maxZoom={2}
+          fitView
+          fitViewOptions={{ padding: fitPadding(0.1) }}
+          // Item 8: React Flow's own culling. 300 cards is ~4,500 field rows, and the ones
+          // outside the viewport cost nothing if they are never mounted.
+          onlyRenderVisibleElements
+          // Deleting schema is an op with a version check, not a keystroke on a canvas.
+          deleteKeyCode={null}
+          // No "React Flow" link in the corner (owner's call). React Flow is MIT; the
+          // attribution is a request, not a licence term.
+          proOptions={{ hideAttribution: true }}
+        >
+          {/* The canvas grid is the theme's: dots (Studio), a minor and major ruled grid
             (Blueprint), none (Float's gradient, Compact). Switched in CSS, so the right one
             shows from the first paint. */}
-        <Background
-          id="dots"
-          variant={BackgroundVariant.Dots}
-          gap={GRID_SIZE}
-          size={1}
-          className="theme-blueprint:hidden theme-float:hidden theme-compact:hidden"
-        />
-        <Background
-          id="lines"
-          variant={BackgroundVariant.Lines}
-          gap={GRID_SIZE + 6}
-          className="hidden theme-blueprint:block"
-        />
-        <Background
-          id="major"
-          variant={BackgroundVariant.Lines}
-          gap={(GRID_SIZE + 6) * 5}
-          color="color-mix(in srgb, var(--color-border-strong) 45%, transparent)"
-          bgColor="transparent"
-          className="hidden theme-blueprint:block"
-        />
-        <MiniMap
-          // Float: the inspector floats over the right edge, so the minimap stacks above
-          // the toolbar on the left, clear of the floating dock.
-          className="overflow-hidden rounded-lg border border-border shadow-panel theme-float:right-auto! theme-float:left-0! theme-float:mb-16! theme-float:ml-[66px]!"
-          pannable
-          zoomable
-          nodeColor={minimapColor}
-          style={{ backgroundColor: 'var(--color-surface-sunken)' }}
-        />
-        <Panel
-          position="top-left"
-          className="theme-float:mt-[calc(var(--sl-topbar-h)+24px)]! theme-float:ml-[66px]!"
-        >
-          <div className="flex flex-col items-start gap-2">
-            <CanvasSearch model={model} />
-            <AreaLegend
-              readOnly={readOnly}
-              cards={areaNodes}
-              onMenu={(data, x, y) => {
-                setAreaMenu({ x, y, data });
-              }}
-              onPick={(ids) => {
-                select(ids);
-                void flow.fitView({
-                  nodes: ids.map((id) => ({ id })),
-                  padding: 0.3,
-                  duration: 200,
-                });
+          <Background
+            id="dots"
+            variant={BackgroundVariant.Dots}
+            gap={GRID_SIZE}
+            size={1}
+            className="theme-blueprint:hidden theme-float:hidden theme-compact:hidden"
+          />
+          <Background
+            id="lines"
+            variant={BackgroundVariant.Lines}
+            gap={GRID_SIZE + 6}
+            className="hidden theme-blueprint:block"
+          />
+          <Background
+            id="major"
+            variant={BackgroundVariant.Lines}
+            gap={(GRID_SIZE + 6) * 5}
+            color="color-mix(in srgb, var(--color-border-strong) 45%, transparent)"
+            bgColor="transparent"
+            className="hidden theme-blueprint:block"
+          />
+          <MiniMap
+            // Float: the inspector floats over the right edge, so the minimap stacks above
+            // the toolbar on the left, clear of the floating dock.
+            className="overflow-hidden rounded-lg border border-border shadow-panel theme-float:right-auto! theme-float:left-0! theme-float:mb-16! theme-float:ml-[66px]!"
+            pannable
+            zoomable
+            nodeColor={minimapColor}
+            style={{ backgroundColor: 'var(--color-surface-sunken)' }}
+          />
+          <Panel
+            position="top-left"
+            className="theme-float:mt-[calc(var(--sl-topbar-h)+24px)]! theme-float:ml-[66px]!"
+          >
+            <div className="flex flex-col items-start gap-2">
+              <CanvasSearch model={model} />
+              <AreaLegend
+                readOnly={readOnly}
+                cards={areaNodes}
+                onMenu={(data, x, y) => {
+                  setAreaMenu({ x, y, data });
+                }}
+                onPick={(ids) => {
+                  select(ids);
+                  void flow.fitView({
+                    nodes: ids.map((id) => ({ id })),
+                    padding: 0.3,
+                    duration: 200,
+                  });
+                }}
+              />
+            </div>
+          </Panel>
+          <Panel position="bottom-left" className="theme-float:ml-[66px]!">
+            <CanvasToolbar
+              actions={{
+                ...(readOnly
+                  ? {}
+                  : {
+                      add: {
+                        label: t.msg('action.add', 'entity'),
+                        onSelect: () => {
+                          setNewEntityAt(viewportCentre());
+                        },
+                      },
+                      ...(selectedTables.length > 0
+                        ? {
+                            group: {
+                              label: 'Group into area',
+                              title: 'Put the selected tables in a coloured area (Ctrl+G)',
+                              onSelect: () => {
+                                groupSelection(selectedTables);
+                              },
+                            },
+                          }
+                        : {}),
+                      ...(canImport
+                        ? {
+                            import: {
+                              label: `Import ${importSourceName(facet.capabilities.importFormats)}`,
+                              onSelect: () => {
+                                openImport('sql');
+                              },
+                            },
+                          }
+                        : {}),
+                    }),
+                // Phase 22 §1.1: the AI draft lived only inside the import dialog.
+                ...(canDescribe
+                  ? {
+                      describe: {
+                        label: 'Describe with AI',
+                        title: 'Describe tables or a feature and let AI draft them',
+                        onSelect: () => {
+                          openDescribe();
+                        },
+                      },
+                    }
+                  : {}),
+                ...(readOnly
+                  ? {}
+                  : {
+                      ...(canImport && savedConnection.data
+                        ? {
+                            sync: {
+                              label: 'Sync',
+                              title: "Read the saved database connection and import what's new",
+                              onSelect: () => {
+                                openImport('database');
+                              },
+                            },
+                          }
+                        : {}),
+                      layout: {
+                        label: 'Auto-layout',
+                        onSelect: () => {
+                          runLayout();
+                        },
+                      },
+                    }),
               }}
             />
-          </div>
-        </Panel>
-        <Panel position="bottom-left" className="theme-float:ml-[66px]!">
-          <CanvasToolbar
-            actions={{
-              ...(readOnly
-                ? {}
-                : {
-                    add: {
-                      label: t.msg('action.add', 'entity'),
-                      onSelect: () => {
-                        setNewEntityAt(viewportCentre());
-                      },
-                    },
-                    ...(selectedTables.length > 0
-                      ? {
-                          group: {
-                            label: 'Group into area',
-                            title: 'Put the selected tables in a coloured area (Ctrl+G)',
-                            onSelect: () => {
-                              groupSelection(selectedTables);
-                            },
-                          },
-                        }
-                      : {}),
-                    ...(canImport
-                      ? {
-                          import: {
-                            label: `Import ${importSourceName(facet.capabilities.importFormats)}`,
-                            onSelect: () => {
-                              openImport('sql');
-                            },
-                          },
-                        }
-                      : {}),
-                  }),
-              // Phase 22 §1.1: the AI draft lived only inside the import dialog.
-              ...(canDescribe
-                ? {
-                    describe: {
-                      label: 'Describe with AI',
-                      title: 'Describe tables or a feature and let AI draft them',
-                      onSelect: () => {
-                        openDescribe();
-                      },
-                    },
-                  }
-                : {}),
-              ...(readOnly
-                ? {}
-                : {
-                    ...(canImport && savedConnection.data
-                      ? {
-                          sync: {
-                            label: 'Sync',
-                            title: "Read the saved database connection and import what's new",
-                            onSelect: () => {
-                              openImport('database');
-                            },
-                          },
-                        }
-                      : {}),
-                    layout: {
-                      label: 'Auto-layout',
-                      onSelect: () => {
-                        runLayout();
-                      },
-                    },
-                  }),
-            }}
-          />
-        </Panel>
-        {message === null ? null : (
-          <Panel position="bottom-center">
-            <button
-              type="button"
-              className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-text-muted shadow-panel"
-              onClick={() => {
-                setMessage(null);
-              }}
-            >
-              {message}
-            </button>
           </Panel>
-        )}
-      </ReactFlow>
+          {message === null ? null : (
+            <Panel position="bottom-center">
+              <button
+                type="button"
+                className="rounded-md border border-border bg-surface px-3 py-1.5 text-xs text-text-muted shadow-panel"
+                onClick={() => {
+                  setMessage(null);
+                }}
+              >
+                {message}
+              </button>
+            </Panel>
+          )}
+          {pulse && <WireLanding ref={landing} />}
+        </ReactFlow>
+      </WireFxContext>
       <CanvasMenu
         target={menu}
         items={menuItems}

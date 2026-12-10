@@ -12,6 +12,7 @@ export const APPEARANCE_THEMES = {
   blueprint: ['blue', 'graphite', 'olive'],
   float: ['mist', 'dusk', 'moss'],
   compact: ['phosphor', 'amber', 'ice'],
+  pulse: ['violet', 'synth', 'aqua'],
 } as const;
 
 export type AppearanceTheme = keyof typeof APPEARANCE_THEMES;
@@ -20,13 +21,27 @@ export const APPEARANCE_THEME_IDS = Object.keys(APPEARANCE_THEMES) as Appearance
 export const APPEARANCE_MODES = ['system', 'light', 'dark'] as const;
 export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
 
+/**
+ * How a link being drawn looks in Pulse (designpass NodeGraph's three wire styles):
+ * crackling lightning, streaming pulses, or a swinging rope. Saved with every theme, used
+ * only by Pulse, so switching themes and back keeps it.
+ */
+export const WIRE_STYLES = ['electric', 'pulse', 'rope'] as const;
+export type WireStyle = (typeof WIRE_STYLES)[number];
+
 export interface Appearance {
   readonly theme: AppearanceTheme;
   readonly variant: string;
+  readonly wire: WireStyle;
   readonly mode: AppearanceMode;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'studio', variant: 'jade', mode: 'system' };
+export const DEFAULT_APPEARANCE: Appearance = {
+  theme: 'studio',
+  variant: 'jade',
+  wire: 'electric',
+  mode: 'system',
+};
 
 /** A variant belongs to its theme: `blueprint` + `jade` is not a combination. */
 export function isAppearanceVariant(theme: AppearanceTheme, variant: string): boolean {
@@ -38,6 +53,8 @@ export const appearanceInputSchema = z
   .object({
     theme: z.enum(APPEARANCE_THEME_IDS as [AppearanceTheme, ...AppearanceTheme[]]),
     variant: z.string().min(1).max(32),
+    // Optional so a value saved before wires existed (an org default) still reads back.
+    wire: z.enum(WIRE_STYLES).default('electric'),
     mode: z.enum(APPEARANCE_MODES),
   })
   .strict()

@@ -334,7 +334,7 @@ describe('OrganizationsService workspaces', () => {
 });
 
 describe('OrganizationsService settings (docs/phase17/ORG-DEFAULT.md §2)', () => {
-  const GRAPHITE = { theme: 'blueprint', variant: 'graphite', mode: 'system' };
+  const GRAPHITE = { theme: 'blueprint', variant: 'graphite', wire: 'electric', mode: 'system' };
 
   function settingsHarness(role: string | null, stored: unknown) {
     const update = vi.fn(() => Promise.resolve({}));

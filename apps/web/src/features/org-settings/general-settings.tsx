@@ -24,7 +24,7 @@ export function GeneralSettings({
   const router = useRouter();
   const saved = settings.defaultAppearance;
   const [look, setLook] = useState<Look | null>(
-    saved === null ? null : { theme: saved.theme, variant: saved.variant },
+    saved === null ? null : { theme: saved.theme, variant: saved.variant, wire: saved.wire },
   );
   const [mode, setMode] = useState<Theme>(saved?.mode ?? 'system');
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -33,6 +33,7 @@ export function GeneralSettings({
   const dirty =
     look?.theme !== saved?.theme ||
     look?.variant !== saved?.variant ||
+    look?.wire !== saved?.wire ||
     (look !== null && mode !== saved?.mode);
 
   const save = async () => {

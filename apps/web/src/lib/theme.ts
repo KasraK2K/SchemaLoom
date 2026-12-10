@@ -2,40 +2,55 @@ import {
   APPEARANCE_THEMES,
   DEFAULT_APPEARANCE,
   isAppearanceVariant,
+  WIRE_STYLES,
   type AppearanceTheme,
+  type WireStyle,
 } from '@schemaloom/contracts';
 
 export const THEMES = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const THEME_STORAGE_KEY = 'sl-theme';
-/** The appearance theme and colour variant, as JSON `{ theme, variant }`. */
+/** The appearance theme, colour variant and wire, as JSON `{ theme, variant, wire }`. */
 export const LOOK_STORAGE_KEY = 'sl-appearance';
 
 /** The part of an appearance that is not the light/dark mode. */
 export interface Look {
   readonly theme: AppearanceTheme;
   readonly variant: string;
+  readonly wire: WireStyle;
 }
 
 export const DEFAULT_LOOK: Look = {
   theme: DEFAULT_APPEARANCE.theme,
   variant: DEFAULT_APPEARANCE.variant,
+  wire: DEFAULT_APPEARANCE.wire,
 };
 
 export function isTheme(value: unknown): value is Theme {
   return typeof value === 'string' && (THEMES as readonly string[]).includes(value);
 }
 
-export function isLook(value: unknown): value is Look {
-  if (typeof value !== 'object' || value === null) return false;
-  const { theme, variant } = value as { theme?: unknown; variant?: unknown };
-  return (
-    typeof theme === 'string' &&
-    theme in APPEARANCE_THEMES &&
-    typeof variant === 'string' &&
-    isAppearanceVariant(theme as AppearanceTheme, variant)
-  );
+/** A stored or fetched look, or null. A missing or unknown wire (a value from before wires
+ *  existed) reads as the default wire rather than throwing the whole look away. */
+export function parseLook(value: unknown): Look | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { theme, variant, wire } = value as { theme?: unknown; variant?: unknown; wire?: unknown };
+  if (
+    typeof theme !== 'string' ||
+    !(theme in APPEARANCE_THEMES) ||
+    typeof variant !== 'string' ||
+    !isAppearanceVariant(theme as AppearanceTheme, variant)
+  ) {
+    return null;
+  }
+  return {
+    theme: theme as AppearanceTheme,
+    variant,
+    wire: (WIRE_STYLES as readonly unknown[]).includes(wire)
+      ? (wire as WireStyle)
+      : DEFAULT_LOOK.wire,
+  };
 }
 
 export function readStoredTheme(): Theme {
@@ -51,7 +66,7 @@ export function readStoredTheme(): Theme {
 export function readStoredLook(): Look {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(LOOK_STORAGE_KEY) ?? 'null');
-    return isLook(stored) ? stored : DEFAULT_LOOK;
+    return parseLook(stored) ?? DEFAULT_LOOK;
   } catch {
     return DEFAULT_LOOK;
   }

@@ -192,7 +192,7 @@ describe('SsoService.resolve — which account an assertion becomes (§1.2)', ()
     await jit.service.resolve(conn({ jit: true }), identity('new@acme.com'));
     expect(jit.tx.user.update).toHaveBeenCalledWith({
       where: { id: 'new_user' },
-      data: { uiTheme: 'blueprint', uiVariant: 'graphite', theme: 'dark' },
+      data: { uiTheme: 'blueprint', uiVariant: 'graphite', uiWire: 'electric', theme: 'dark' },
     });
 
     const linked = setup({
